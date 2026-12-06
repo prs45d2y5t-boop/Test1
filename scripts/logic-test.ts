@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { newGame } from '../src/core/state';
+import { allDialogLines, presence, spotLabel, NPCS } from '../src/data/npcs';
+import { SPECIES } from '../src/data/species';
 import { sellAll, tryBuy } from '../src/economy/economy';
 import { makeReel, stepReel, tuningFor } from '../src/fishing/reel';
 import { rollSpecies } from '../src/fishing/roll';
 import { canPlace, findSpot, holdDims, rotateShape } from '../src/inventory/hold';
 import { isNight } from '../src/time/clock';
+import { swimAmbient } from '../src/world/ambient';
 import { nextBoatX } from '../src/world/boat';
 import type { Shape } from '../src/core/types';
 
@@ -64,5 +67,50 @@ const rolled = rollSpecies(bay, 'bay', 'shallow', false, () => 0);
 assert.ok(rolled);
 assert.equal(rolled?.zone, 'bay');
 assert.equal(rollSpecies(bay, 'trench', 'deep', false, () => 0.99)?.when === 'night', false);
+
+const ids = [
+  'hering', 'sandaal', 'flunder', 'barsch', 'krabbe', 'clown', 'kaiser', 'kugel', 'krake', 'seepferd', 'laterne', 'viper', 'schlund', 'glasmond', 'augenkrake',
+];
+assert.deepEqual(SPECIES.map((species) => species.id), ids);
+const names: Record<string, string> = {
+  hering: 'Streifenmakrele',
+  flunder: 'Punktflunder',
+  barsch: 'Fleckendorsch',
+  krabbe: 'Rostkrabbe',
+  clown: 'Anemonenfisch',
+  kaiser: 'Riffkaiser',
+  kugel: 'Igelfisch',
+  krake: 'Purpurkrake',
+  laterne: 'Sternenangler',
+  viper: 'Reißzahn',
+  glasmond: 'Glimmader',
+  augenkrake: 'Stieläugler',
+  sandaal: 'Sandaal',
+  seepferd: 'Seepferdchen',
+  schlund: 'Schlundmaul',
+};
+for (const species of SPECIES) assert.equal(species.name, names[species.id], species.id);
+
+assert.equal(NPCS[0].lines[0], 'Frisch vom Haken? Dann rüber damit. Ich zahle fair – nachts sogar besser.');
+assert.equal(NPCS[1].lines[1], 'Die Rinne ist nachts kein Wasser mehr. Sie ist ein Mund.');
+assert.equal(NPCS[2].lines[0], "Makrele bei Sonne, Dorsch wenn's zieht. So einfach war's mal.");
+assert.equal(NPCS[3].lines[2], 'Wenn die Augen dich ansehen … wirf die Leine ab.');
+for (const line of allDialogLines()) assert.ok(line.length <= 120, `${line.length}: ${line}`);
+for (const npc of NPCS) {
+  for (const night of [false, true]) {
+    assert.ok(presence(npc.id, night).length <= 120, presence(npc.id, night));
+    assert.ok(spotLabel(npc.id, night).length <= 24);
+  }
+}
+
+const drawn = { id: 1, speciesId: 'viper', x: 9000, y: 400, vx: -10, depth: 0.7, aberrant: false };
+for (let step = 0; step < 360; step += 1) swimAmbient(drawn, 1 / 60, step / 60, { x: 10640, depth: 0.9 });
+assert.ok(drawn.x > 9100, `trench fish should drift toward the light, x=${drawn.x}`);
+assert.ok(drawn.depth > 0.73, `trench fish should sink toward the light, depth=${drawn.depth}`);
+
+const bayFish = { id: 2, speciesId: 'hering', x: 2500, y: 400, vx: -40, depth: 0.2, aberrant: false };
+for (let step = 0; step < 120; step += 1) swimAmbient(bayFish, 1 / 60, step / 60, { x: 10640, depth: 0.9 });
+assert.ok(bayFish.x < 2500);
+assert.ok(bayFish.depth < 0.3);
 
 console.log('logic tests passed');

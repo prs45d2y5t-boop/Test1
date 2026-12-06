@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { newGame } from '../core/state';
 import type { Band, GameEvent, ModalId, PlacedFish, UpgradeId } from '../core/types';
+import { NPCS, dialogLines, lightReaction, openingLine, presence, spotLabel, type NpcId } from '../data/npcs';
 import { SPECIES, getSpecies } from '../data/species';
 import { UPGRADES } from '../data/upgrades';
 import { BAND_LABEL, DOCK_X, WORLD_WIDTH, bandAllowed, zoneAt } from '../data/zones';
@@ -20,6 +21,9 @@ const CELL = 46;
 let phaser: Phaser.Game | null = null;
 let renderedRevision = -1;
 let journalFocus = '';
+let harborNpc: NpcId = 'hanne';
+let harborLine = 0;
+let harborOpen = false;
 let drag: { uid: string; moved: boolean; x: number; y: number } | null = null;
 
 export function mountUi(game: Phaser.Game): void {
@@ -89,9 +93,9 @@ function markup(): string {
     <div id="title">
       <div class="night"></div>
       <div class="title-copy">
-        <p class="eyebrow">Lichterhafen</p>
+        <p class="eyebrow">Leuchtholm</p>
         <h1>Tiefenfang</h1>
-        <p class="lede">Du hast das Boot deines Onkels geerbt. In Lichterhafen sagt man, nach Sonnenuntergang steigen Dinge aus dem Graben, die kein Netz kennt.</p>
+        <p class="lede">Du hast den Kutter deines Onkels geerbt. Im Hafen von Leuchtholm sagt man: wer nachts draußen bleibt, holt mehr als nur Beute.</p>
         <div class="title-actions">
           <button type="button" id="btn-new" class="primary">Neues Spiel</button>
           <button type="button" id="btn-continue" class="ghost">Fortsetzen</button>
@@ -354,23 +358,34 @@ function updateDive(session: Session): void {
   document.getElementById('btn-surface')?.toggleAttribute('hidden', !session.diver);
 }
 
-function renderModal(session: Session): void {
-  const host = document.getElementById('modal-root');
-  if (!host) return;
-  if (!session.modal) {
-    host.innerHTML = '';
-    return;
-  }
-  const body = renderBody(session, session.modal);
-  host.innerHTML = `<div class="backdrop"><div class="panel" role="dialog">${body}</div></div>`;
-}
-
 function renderBody(session: Session, modal: ModalId): string {
   if (modal === 'inventory') return inventoryMarkup(session);
   if (modal === 'journal') return journalMarkup(session);
   if (modal === 'harbor') return harborMarkup(session);
   if (modal === 'controls') return controlsMarkup(false);
   return pauseMarkup();
+}
+
+function renderModal(session: Session): void {
+  const host = document.getElementById('modal-root');
+  if (!host) return;
+  if (!session.modal) {
+    harborOpen = false;
+    host.innerHTML = '';
+    return;
+  }
+  if (session.modal === 'harbor' && !harborOpen) {
+    const night = isNight(session.state.minutes);
+    const witnessed = Boolean(session.state.flags.witnessedLight);
+    harborNpc = 'hanne';
+    harborLine = openingLine('hanne', night, witnessed, {
+      cargo: session.state.inventory.length > 0,
+      lantern: session.state.upgrades.lantern > 0,
+    });
+    harborOpen = true;
+  } else if (session.modal !== 'harbor') harborOpen = false;
+  const body = renderBody(session, session.modal);
+  host.innerHTML = `<div class="backdrop"><div class="panel" role="dialog">${body}</div></div>`;
 }
 
 function inventoryMarkup(session: Session): string {
@@ -423,6 +438,40 @@ function journalMarkup(session: Session): string {
 }
 
 function harborMarkup(session: Session): string {
+  const night = isNight(session.state.minutes);
+  const witnessed = Boolean(session.state.flags.witnessedLight);
+  const npc = NPCS.find((entry) => entry.id === harborNpc) ?? NPCS[0];
+  const lines = dialogLines(npc.id, witnessed);
+  const line = lines[harborLine % lines.length] ?? lines[0];
+  const nav = NPCS.map((entry) => {
+    const on = entry.id === npc.id ? ' on' : '';
+    return `<button type="button" class="npc${on}" data-act="npc" data-arg="${entry.id}"><strong>${esc(entry.name)}</strong><small>${esc(spotLabel(entry.id, night))}</small></button>`;
+  }).join('');
+  const story = witnessed ? storyMarkup(session, night) : '';
+  const talk = `<div class="detail"><p class="muted">${esc(npc.role)} · ${esc(npc.place)}</p><p class="speech">„${esc(line)}“</p><p class="muted">${esc(presence(npc.id, night))}</p>
+    <div class="actions"><button type="button" class="ghost" data-act="npc-next">Weiter</button></div></div>`;
+  const shop = npc.id === 'hanne' ? hanneShop(session) : npc.id === 'arne' ? `<h3>Laterne</h3>${upgradeRows(session, ['lantern'])}` : '';
+  const evening = session.state.minutes < 18 * 60 + 30;
+  return `<h2>Hafen von Leuchtholm</h2><p>${session.state.money} Taler an Bord.</p>
+    ${story}
+    <div class="npc-nav">${nav}</div>
+    ${talk}
+    ${shop}
+    <h3>Zeit</h3>
+    <div class="actions">
+      ${evening ? '<button type="button" class="ghost" data-act="evening">Bis zum Abend warten</button>' : ''}
+      <button type="button" class="ghost" data-act="sleep">Schlafen bis zum Morgen</button>
+      <button type="button" class="ghost" data-act="close">Weitersegeln</button>
+    </div>`;
+}
+
+function storyMarkup(session: Session, night: boolean): string {
+  const bySilke = session.state.flags.lightSpeakerSet ? Boolean(session.state.flags.lightBySilke) : night;
+  const reaction = lightReaction(bySilke);
+  return `<aside class="story-moment"><p class="muted">${esc(reaction.speaker)}, im Hafen</p><p class="speech">„${esc(reaction.line)}“</p></aside>`;
+}
+
+function hanneShop(session: Session): string {
   const worth = session.cargoWorth();
   const fish = session.state.inventory
     .map((entry) => {
@@ -430,7 +479,17 @@ function harborMarkup(session: Session): string {
       return `<div class="row"><span>${esc(species.name)}${entry.caughtAtNight ? ' · Nacht' : ''}</span><span>${fishValue(species, entry.caughtAtNight)} Taler</span></div>`;
     })
     .join('');
-  const shop = UPGRADES.map((upgrade) => {
+  const gear = upgradeRows(session, ['engine', 'line', 'rod', 'hold', 'mask']);
+  return `<h3>Fang</h3>
+    ${fish || '<p class="muted">Der Laderaum ist leer.</p>'}
+    <div class="actions"><button type="button" class="primary" data-act="sell">Alles verkaufen (${worth} Taler)</button></div>
+    <h3>Ausrüstung</h3>${gear}`;
+}
+
+function upgradeRows(session: Session, ids: UpgradeId[]): string {
+  return ids.map((id) => {
+    const upgrade = UPGRADES.find((entry) => entry.id === id);
+    if (!upgrade) return '';
     const level = session.state.upgrades[upgrade.id];
     const maxed = level >= upgrade.max;
     const price = maxed ? '— ' : `${upgrade.prices[level]} Taler`;
@@ -438,18 +497,6 @@ function harborMarkup(session: Session): string {
     return `<div class="row"><div><strong>${esc(upgrade.name)}</strong> · Stufe ${level}/${upgrade.max}<br><span class="muted">${esc(upgrade.blurb)} ${esc(next)}</span></div>
       <button type="button" class="primary" data-act="buy" data-arg="${upgrade.id}" ${maxed ? 'disabled' : ''}>${price}</button></div>`;
   }).join('');
-  const evening = session.state.minutes < 18 * 60 + 30;
-  return `<h2>Steg von Lichterhafen</h2><p>${session.state.money} Taler an Bord.</p>
-    <h3>Fischverkauf</h3>
-    ${fish || '<p class="muted">Der Laderaum ist leer.</p>'}
-    <div class="actions"><button type="button" class="primary" data-act="sell">Alles verkaufen (${worth} Taler)</button></div>
-    <h3>Werkstatt</h3>${shop}
-    <h3>Zeit</h3>
-    <div class="actions">
-      ${evening ? '<button type="button" class="ghost" data-act="evening">Bis zum Abend warten</button>' : ''}
-      <button type="button" class="ghost" data-act="sleep">Schlafen bis zum Morgen</button>
-      <button type="button" class="ghost" data-act="close">Weitersegeln</button>
-    </div>`;
 }
 
 function pauseMarkup(): string {
@@ -470,7 +517,7 @@ function controlsMarkup(fromTitle: boolean): string {
     <div class="row"><div><strong>Segeln</strong><br><span class="muted">A und D oder die Pfeiltasten. Auf dem Touchscreen die großen Tasten links und rechts.</span></div></div>
     <div class="row"><div><strong>Angeln</strong><br><span class="muted">Leertaste, die Taste Auswerfen oder ein Tipp ins Wasser. 1, 2 und 3 wählen die Tiefe.</span></div></div>
     <div class="row"><div><strong>Anhauen und einholen</strong><br><span class="muted">Beim Zucken sofort tippen. Danach gedrückt halten, damit der grüne Bereich steigt.</span></div></div>
-    <div class="row"><div><strong>Laderaum und Tagebuch</strong><br><span class="muted">I und J. R dreht den Fisch in der Hand. E legt am Steg an.</span></div></div>
+    <div class="row"><div><strong>Laderaum und Tagebuch</strong><br><span class="muted">I und J. R dreht den Fisch in der Hand. E legt am Steg an. Dort sind Hanne, Arne, Piet und Silke.</span></div></div>
     <div class="row"><div><strong>Tauchen</strong><br><span class="muted">Mit Taucherbrille am Riff. W und S oder Auf und Ab. Netz fängt Fische in der Nähe. Die Luft ist knapp.</span></div></div>
     <div class="row"><div><strong>Nacht</strong><br><span class="muted">Ab 20 Uhr steigt die Unruhe auf See. Die Laterne dämpft sie. Im Hafen bist du sicher.</span></div></div>
     <div class="actions"><button type="button" class="primary" data-act="${fromTitle ? 'dismiss' : 'close'}">Schließen</button></div>`;
@@ -496,6 +543,18 @@ function onModalClick(event: Event): void {
   else if (act === 'release') session.releaseHand();
   else if (act === 'focus') {
     journalFocus = arg;
+    session.bump();
+  } else if (act === 'npc' && NPCS.some((npc) => npc.id === arg)) {
+    const id = arg as NpcId;
+    harborNpc = id;
+    harborLine = openingLine(id, isNight(session.state.minutes), Boolean(session.state.flags.witnessedLight), {
+      cargo: session.state.inventory.length > 0,
+      lantern: session.state.upgrades.lantern > 0,
+    });
+    session.bump();
+  } else if (act === 'npc-next') {
+    const lines = dialogLines(harborNpc, Boolean(session.state.flags.witnessedLight));
+    harborLine = (harborLine + 1) % lines.length;
     session.bump();
   } else if (act === 'controls') session.openModal('controls');
   else if (act === 'journal') session.openModal('journal');
@@ -585,7 +644,7 @@ function esc(value: string): string {
 function zoneLabel(zone: string): string {
   if (zone === 'bay') return 'Bucht';
   if (zone === 'reef') return 'Riff';
-  return 'Graben';
+  return 'Rinne';
 }
 
 function whenLabel(when: string): string {

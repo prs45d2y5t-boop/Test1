@@ -44,9 +44,24 @@ export function spawnAmbient(zone: FishZone, id: number, rng: () => number, aber
   };
 }
 
-export function swimAmbient(fish: AmbientFish, dt: number, time: number): void {
+export function swimAmbient(
+  fish: AmbientFish,
+  dt: number,
+  time: number,
+  attract: { x: number; depth: number } | null = null,
+): void {
   const species = getSpecies(fish.speciesId);
   const bounds = ZONE_BOUNDS[species.zone];
+  if (attract && species.zone === 'trench') {
+    const dx = attract.x - fish.x;
+    const dist = Math.abs(dx);
+    if (dist > 24) {
+      const pull = Math.sign(dx) * (dist > 280 ? 78 : 36);
+      fish.vx += (pull - fish.vx) * Math.min(1, dt * 1.1);
+    }
+    fish.depth += (attract.depth - fish.depth) * Math.min(1, dt * 0.12);
+    fish.depth = clamp(fish.depth, 0.58, 0.94);
+  }
   fish.x += fish.vx * dt;
   if (fish.x < bounds.from + 50) {
     fish.x = bounds.from + 50;

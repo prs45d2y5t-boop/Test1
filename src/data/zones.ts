@@ -10,11 +10,14 @@ export const FISH_MIN_X = 1680;
 export const REEF_GATE = 5000;
 export const TRENCH_GATE = 8800;
 
+/** Cold pulse of the sunken light, deep in the trench. */
+export const SUNKEN_LIGHT = { x: 10640, depth: 0.82 };
+
 export const ZONE_BOUNDS: Record<ZoneId, { from: number; to: number; name: string }> = {
-  harbor: { from: 0, to: 1700, name: 'Lichterhafen' },
+  harbor: { from: 0, to: 1700, name: 'Hafen von Leuchtholm' },
   bay: { from: 1700, to: 5000, name: 'Die Bucht' },
   reef: { from: 5000, to: 8800, name: 'Das Riff' },
-  trench: { from: 8800, to: WORLD_WIDTH, name: 'Der Graben' },
+  trench: { from: 8800, to: WORLD_WIDTH, name: 'Die Rinne' },
 };
 
 export function zoneAt(x: number): ZoneId {

@@ -1,6 +1,6 @@
 # Tiefenfang
 
-A small, moody fishing game. Sail out of Lichterhafen, fish the bay, the reef and the trench, pack the catch into the hold, and get home before the night gets restless.
+A small, moody fishing game set in Leuchtholm. Sail out of the Hafen von Leuchtholm, fish the bay, the reef and the trench (die Rinne), pack the catch into the hold, and get home before the night gets restless. At the quay, Hanne Reep buys the catch, Arne Lucht keeps the lighthouse, Piet Kimm talks on the pier, and Silke Grauwasser waits in the fog.
 
 The game is German. It runs in the browser, saves in `localStorage`, and plays with a keyboard, a mouse, or a touchscreen. Landscape is the intended orientation, including iPad Safari.
 
@@ -61,7 +61,7 @@ Touch:
 
 Start at the pier on the morning of day 1. Sail east into the bay, catch fish, fit them in the hold, and sail back. Sell the catch and buy a motor to open the reef. A longer line opens deeper water and, at level 2 together with the motor, the trench. After 20:00 the open sea raises an unease meter. A lantern slows it. Night fish, including two aberrations, live in the trench. The harbor is safe. Sleep there until morning, or wait until evening and go out on purpose.
 
-The first catch in the bay is a gentle tutorial herring. Hints stay on screen until each step is done.
+The first catch in the bay is a gentle tutorial mackerel. Hints stay on screen until each step is done. At night a cold light pulses deep in the trench, and the fish there draw toward it.
 
 ## Tests
 

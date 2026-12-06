@@ -4,7 +4,7 @@ import { audio } from '../audio/audio';
 import { keys } from '../input/input';
 import { activeSession, type Session } from '../session/session';
 import { syncUi, uiEvent } from '../ui/ui';
-import { REEF_GATE, TRENCH_GATE, VIEW_H, VIEW_W, WATERLINE, WORLD_WIDTH, depthToY, yToDepth } from '../data/zones';
+import { REEF_GATE, SUNKEN_LIGHT, TRENCH_GATE, VIEW_H, VIEW_W, WATERLINE, WORLD_WIDTH, depthToY, yToDepth } from '../data/zones';
 import { isNight, moonSpot, sampleSky, sunSpot } from '../time/clock';
 import { decorList } from '../world/decor';
 import type { AmbientFish } from '../world/ambient';
@@ -31,6 +31,7 @@ export class SeaScene extends Phaser.Scene {
   private diverSprite!: Phaser.GameObjects.Image;
   private hookFish!: Phaser.GameObjects.Image;
   private orbs!: Phaser.GameObjects.Graphics;
+  private sunkenLight!: Phaser.GameObjects.Graphics;
   private stars: Phaser.GameObjects.Image[] = [];
   private clouds: { sprite: Phaser.GameObjects.Image; speed: number }[] = [];
   private kelp: Phaser.GameObjects.Image[] = [];
@@ -69,6 +70,7 @@ export class SeaScene extends Phaser.Scene {
     this.waves = this.add.graphics().setDepth(70);
     this.fx = this.add.graphics().setDepth(80);
     this.fog = this.add.graphics().setScrollFactor(0).setDepth(120);
+    this.sunkenLight = this.add.graphics().setDepth(130).setBlendMode(Phaser.BlendModes.ADD);
     this.orbs = this.add.graphics().setScrollFactor(0).setDepth(0);
     for (let i = 0; i < 32; i += 1) {
       this.stars.push(
@@ -180,11 +182,12 @@ export class SeaScene extends Phaser.Scene {
     for (const kelp of this.kelp) kelp.rotation = Math.sin(session.time * 1.3 + kelp.x) * 0.08;
 
     this.signReef.setText(session.state.upgrades.engine < 1 ? 'Riff\nMotor nötig' : 'Riff');
-    this.signTrench.setText(session.state.upgrades.engine < 1 || session.state.upgrades.line < 2 ? 'Graben\nnoch zu' : 'Graben');
+    this.signTrench.setText(session.state.upgrades.engine < 1 || session.state.upgrades.line < 2 ? 'Rinne\nnoch zu' : 'Rinne');
 
     this.drawLine(session);
     this.drawWaves(session.time);
     this.drawFog(sky.fog + session.state.panic * 0.0035, sky.night);
+    this.drawSunkenLight(session.time, isNight(session.state.minutes) ? sky.night : 0);
     this.drawMotes(dt);
   }
 
@@ -256,6 +259,20 @@ export class SeaScene extends Phaser.Scene {
     if (alpha < 0.02) return;
     this.fog.fillStyle(0x0b1020, alpha * (0.45 + night * 0.55));
     this.fog.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+
+  private drawSunkenLight(time: number, night: number): void {
+    this.sunkenLight.clear();
+    if (night < 0.2) return;
+    const pulse = 0.62 + 0.38 * Math.sin(time * 2.4);
+    const x = SUNKEN_LIGHT.x;
+    const y = depthToY(SUNKEN_LIGHT.depth);
+    this.sunkenLight.fillStyle(0x7ee7ff, night * 0.28 * pulse);
+    this.sunkenLight.fillCircle(x, y, 22 + pulse * 10);
+    this.sunkenLight.fillStyle(0xbff6ff, night * 0.62 * pulse);
+    this.sunkenLight.fillCircle(x, y, 9);
+    this.sunkenLight.fillStyle(0xf4fdff, night * (0.8 + 0.2 * pulse));
+    this.sunkenLight.fillCircle(x, y, 4);
   }
 
   private drawMotes(dt: number): void {

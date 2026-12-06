@@ -410,6 +410,30 @@ button:disabled { opacity: 0.45; cursor: default; }
 .piece small { font-size: 10px; pointer-events: none; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .detail { background: rgba(255,255,255,0.04); border-radius: 12px; padding: 10px; margin-top: 8px; }
+.npc-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0 4px; }
+.npc-nav button {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 10px;
+  min-height: 56px;
+  text-align: left;
+  line-height: 1.2;
+}
+.npc-nav button.on { background: var(--sea); border-color: transparent; }
+.npc-nav small { display: block; color: var(--muted); font-size: 12px; font-weight: 650; }
+.npc-nav button.on small { color: #e7f4ff; }
+.speech { font-family: Georgia, serif; font-size: 18px; line-height: 1.35; margin: 8px 0; }
+.story-moment {
+  border-left: 3px solid #7ec8e3;
+  margin: 8px 0 12px;
+  padding: 8px 12px;
+  background: rgba(126, 200, 227, 0.08);
+  border-radius: 0 12px 12px 0;
+}
+@media (min-width: 800px) {
+  .npc-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 
 @media (max-width: 800px) {
   #side-buttons { right: 8px; bottom: 118px; }

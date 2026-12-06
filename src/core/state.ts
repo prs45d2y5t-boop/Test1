@@ -23,8 +23,8 @@ export function objective(state: GameState): string {
   if (state.upgrades.engine < 1) return 'Ziel: Leiste dir einen Motor und erreiche das Riff.';
   if (!state.flags.seenReef) return 'Ziel: Segle nach Osten bis zum Riff.';
   if (state.stats.nights < 1) return 'Ziel: Übersteh eine Nacht auf See.';
-  if (state.upgrades.line < 2) return 'Ziel: Verstärke die Leine und such den Graben.';
-  if (!state.flags.seenTrench) return 'Ziel: Der Graben liegt ganz im Osten.';
+  if (state.upgrades.line < 2) return 'Ziel: Verstärke die Leine und such die Rinne.';
+  if (!state.flags.seenTrench) return 'Ziel: Die Rinne liegt ganz im Osten.';
   const found = Object.keys(state.journal).length;
   return `Ziel: Das Tagebuch kennt ${found} von 15 Arten.`;
 }

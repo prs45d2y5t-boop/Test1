@@ -14,9 +14,10 @@ Time does not advance while a modal is open or while the boat is idle at the pie
 
 | Path | Responsibility |
 | --- | --- |
-| `src/data/species.ts` | The 15 species: zone, depth, time of day, shape, price, journal text. |
+| `src/data/species.ts` | The 15 species: zone, depth, time of day, shape, price, journal text. Display names follow the Leuchtholm fishbook; save ids do not. |
+| `src/data/npcs.ts` | Harbor dialog for Hanne, Arne, Piet and Silke. Lines stay at or under 120 characters. |
 | `src/data/upgrades.ts` | Rod, line, hold, engine, lantern, mask. Prices and level text. |
-| `src/data/zones.ts` | World width, waterline, zone gates, depth bands. |
+| `src/data/zones.ts` | World width, waterline, zone gates, depth bands, and the sunken-light point. |
 | `src/world/boat.ts` | Acceleration and the reef / trench gates. |
 | `src/world/ambient.ts` | Decorative fish that also supply the dive net. |
 | `src/world/decor.ts` | Static prop placements. |
@@ -30,10 +31,18 @@ Time does not advance while a modal is open or while the boat is idle at the pie
 | `src/save/save.ts` | `localStorage` key `tiefenfang-save-v1`. |
 | `src/art/sprites.ts` | Procedural canvases. `fishIcon()` for the DOM. |
 | `src/audio/audio.ts` | Web Audio noise and tones. No audio files. |
-| `src/ui/ui.ts` | German HUD, touch controls, hold, shop, journal. |
-| `src/scenes/SeaScene.ts` | Camera, boat, line, day/night paint. |
+| `src/ui/ui.ts` | German HUD, touch controls, hold, harbor conversations, journal. |
+| `src/scenes/SeaScene.ts` | Camera, boat, line, day/night paint, and the small night pulse in the trench. |
 
 `window.__tiefenfang` exposes read-only getters for debugging. `debug.setMinutes` and `debug.addMoney` exist for automated playthroughs. They are not shown in the UI.
+
+## Story
+
+The place is Leuchtholm. The harbor zone is labeled Hafen von Leuchtholm, and the trench is die Rinne. Docking opens the harbor modal on Hanne Reep: she buys the catch and sells every upgrade except the lantern. Arne Lucht, at the lighthouse, sells the lantern and speaks the day and night warnings. Piet Kimm, on the pier, gives the fishing tips. Silke Grauwasser, on the outer pier, is the one who talks about the trench; at night her button reads Nebel. Dialog text lives in `src/data/npcs.ts`.
+
+The twelve fishbook names are display names on the closest existing species. `id` is what the journal and the hold store, and those ids are unchanged, so `tiefenfang-save-v1` needs no migration. Three species keep their old names and have journal lines in the same voice: Sandaal, Seepferdchen, Schlundmaul. Zone, depth, time of day and rarity stay with the species, so the roll table does not move.
+
+At night a cold light pulses at `SUNKEN_LIGHT` in the trench. It is a small additive circle drawn above the fog, not a new background. Trench fish drift toward that point while it is night; the dive-net radius and the audio are unchanged. The first night cast or net swing in the trench sets `flags.witnessedLight`. The next time the harbor opens, `flags.lightBySilke` is pinned from the clock and Arne or Silke have a line about das versunkene Licht, shown at the top of the harbor and again in their dialog.
 
 ## Adding a species
 
