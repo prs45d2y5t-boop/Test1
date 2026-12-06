@@ -56,8 +56,12 @@ Touch:
 - Auswerfen, Anhauen and Einholen are the same big button. Hold Einholen to raise the green bar; release to let it fall.
 - Flach, Mittel and Tief pick the depth. Tapping the water casts at that depth.
 - Laderaum, Tagebuch and Anlegen are on screen. Drag a fish in the hold, or tap to pick it up and tap a cell to place it.
+- Lifting a finger outside a sail, dive, or reel button still releases it.
+- Double-tap zoom is blocked, and the layout follows the display safe area.
 
-Sound starts on the first tap or key press. iPad Safari will not play audio before that gesture. The music stays quiet under the interface and the reel, and it follows day and night.
+Sound starts on the first tap or key press. Nothing is audible before that gesture, including the day loop, the night loop, and the tension bed. iPad Safari will not play audio before a user gesture. The music stays quiet under the interface and the reel, and it follows day and night.
+
+The dive net is an ellipse of 160 by 108 world pixels. Catching one fish does not remove a second nearby fish of the same species.
 
 ## Loop
 

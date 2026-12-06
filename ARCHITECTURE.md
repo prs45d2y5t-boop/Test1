@@ -27,7 +27,7 @@ Time does not advance while a modal is open or while the boat is idle at the pie
 | `src/inventory/hold.ts` | Grid shapes, rotation, placement. |
 | `src/economy/economy.ts` | Sale value and purchases. |
 | `src/time/clock.ts` | Clock, day phase, sky colors. Day is a clear blue with a warm horizon. Night is navy with a cyan sea and mist. |
-| `src/diving/diving.ts` | Oxygen and swim limits. |
+| `src/diving/diving.ts` | Oxygen, swim limits, and the 160×108 dive-net ellipse. |
 | `src/save/save.ts` | `localStorage` key `tiefenfang-save-v1`. |
 | `src/art/pixels.ts` | `Pix`, the nearest-neighbor canvas used by every sprite. |
 | `src/art/sprites.ts` | Pixel canvases. Keys include `boat`, `boat-night`, houses, lighthouse, `kelp-*`, `kelp-t*`, `coral-0`…`5`, rocks, and `fish-${id}`. `fishIcon()` for the DOM. |
@@ -35,7 +35,7 @@ Time does not advance while a modal is open or while the boat is idle at the pie
 | `src/ui/ui.ts` | German HUD, touch controls, hold, harbor conversations, journal. |
 | `src/scenes/SeaScene.ts` | Camera, boat, line, day/night paint, light shafts, caustics, trench glow, and the small night pulse in the trench. |
 
-`window.__tiefenfang` exposes read-only getters for debugging. `debug.setMinutes` and `debug.addMoney` exist for automated playthroughs. They are not shown in the UI.
+`window.__tiefenfang` exposes read-only getters for debugging. `debug.setMinutes` and `debug.addMoney` exist for automated playthroughs. They are not shown in the UI. `?test=1` adds the diver position, the live net reach, and the ambient fish to that same object.
 
 ## Story
 
@@ -43,7 +43,7 @@ The place is Leuchtholm. The harbor zone is labeled Hafen von Leuchtholm, and th
 
 The twelve fishbook names are display names on the closest existing species. `id` is what the journal and the hold store, and those ids are unchanged, so `tiefenfang-save-v1` needs no migration. Three species keep their old names and have journal lines in the same voice: Sandaal, Seepferdchen, Schlundmaul. Zone, depth, time of day and rarity stay with the species, so the roll table does not move.
 
-At night a cold light pulses at `SUNKEN_LIGHT` in the trench. It is a small additive circle drawn above the fog, not a new background. Trench fish drift toward that point while it is night; the dive-net radius and the audio are unchanged. The first night cast or net swing in the trench sets `flags.witnessedLight`. The next time the harbor opens, `flags.lightBySilke` is pinned from the clock and Arne or Silke have a line about das versunkene Licht, shown at the top of the harbor and again in their dialog.
+At night a cold light pulses at `SUNKEN_LIGHT` in the trench. It is a small additive circle drawn above the fog, not a new background. Trench fish drift toward that point while it is night. The first night cast or net swing in the trench sets `flags.witnessedLight`. The next time the harbor opens, `flags.lightBySilke` is pinned from the clock and Arne or Silke have a line about das versunkene Licht, shown at the top of the harbor and again in their dialog.
 
 ## Adding a species
 
@@ -67,11 +67,17 @@ An upgrade needs an `UpgradeId`, a definition in `upgrades.ts`, a default of `0`
 - Pause the clock while a modal is open.
 - Call `session.persist()` after catches, sales and purchases. The five-second autosave covers movement.
 
+## Touch
+
+The dive net is an ellipse of 160×108 world pixels (`NET_REACH_X` and `NET_REACH_Y` in `src/diving/diving.ts`). A net catch removes only that fish. A line catch still clears the nearest matching sprite by the boat, and that cleanup does not run again for a net catch, so landing one fish cannot delete a second nearby fish of the same species.
+
+iOS gesture zoom is cancelled on `gesturestart`, `gesturechange`, and `gestureend`. The viewport locks the scale. HUD insets use `env(safe-area-inset-*)` with a `0px` fallback. Sail, dive, and reel buttons release when the pointer ends outside the control: `holdButton` listens for `pointerup` and `pointercancel` on the element and on `window`, and it ignores a lift from a different pointer.
+
 ## Audio
 
 `src/assets/audio` holds original wav files from `scripts/render-audio.py`. Phaser's own audio stays off (`audio: { noAudio: true }`) so this one graph is the only one running.
 
-Nothing is created until a pointer or key gesture. `ensure()` then resumes the context and plays a one-sample silent buffer, which is the unlock iPad Safari requires. Music does not start before that, even if a scene is already updating.
+Nothing is created until the first tap or key. `play()` does not construct an `AudioContext`, so scene updates and effects stay silent before that gesture. `unlockFromGesture()` then resumes the context and plays a one-sample silent buffer, which is the unlock iPad Safari requires. `pointerdown`, `keydown`, `touchstart`, and `touchend` are the listeners that call it. Music does not start before that, even if a scene is already updating.
 
 The day loop and the night loop crossfade with `sampleSky().night`, so dusk and dawn follow the sky. At the dock the bed ducks and the lowpass closes a little. Out on the water after dark, `tension.wav` sits quietly underneath and grows with the unease meter. Effects cover the cast, the bite, landing a fish, a sale, interface taps, the reel, and the moment night falls. Mute lives in `tiefenfang-settings` and closes the master gain.
 

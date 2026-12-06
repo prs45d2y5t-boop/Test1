@@ -6,6 +6,7 @@ import { sellAll, tryBuy } from '../src/economy/economy';
 import { makeReel, stepReel, tuningFor } from '../src/fishing/reel';
 import { rollSpecies } from '../src/fishing/roll';
 import { canPlace, findSpot, holdDims, rotateShape } from '../src/inventory/hold';
+import { netInReach } from '../src/diving/diving';
 import { isNight } from '../src/time/clock';
 import { swimAmbient } from '../src/world/ambient';
 import { nextBoatX } from '../src/world/boat';
@@ -112,5 +113,14 @@ const bayFish = { id: 2, speciesId: 'hering', x: 2500, y: 400, vx: -40, depth: 0
 for (let step = 0; step < 120; step += 1) swimAmbient(bayFish, 1 / 60, step / 60, { x: 10640, depth: 0.9 });
 assert.ok(bayFish.x < 2500);
 assert.ok(bayFish.depth < 0.3);
+
+assert.equal(netInReach(0, 0), true);
+assert.equal(netInReach(78, 0), true);
+assert.equal(netInReach(150, 20), true);
+assert.equal(netInReach(160, 0), true);
+assert.equal(netInReach(161, 0), false);
+assert.equal(netInReach(0, 108), true);
+assert.equal(netInReach(0, 133), false);
+assert.equal(netInReach(640, 200), false);
 
 console.log('logic tests passed');

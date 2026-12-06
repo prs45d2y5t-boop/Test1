@@ -114,12 +114,27 @@ class AudioBus {
     return this.muted;
   }
 
-  /** Create and resume the context. Call from a pointer or key handler. */
+  private gesture = false;
+
+  /** Arm audio from a tap or key, then create the context inside that gesture. */
+  unlockFromGesture(): void {
+    this.gesture = true;
+    this.ensure();
+  }
+
+  /** Create and resume the context. No-op until the first tap or key. */
   ensure(): void {
+    if (!this.gesture) return;
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
-    if (!this.ctx) this.ctx = new Ctx();
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (!this.ctx) {
+      try {
+        this.ctx = new Ctx();
+      } catch {
+        return;
+      }
+    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
     if (!this.unlocked) {
       this.unlocked = true;
       // A silent buffer in the gesture is what lets iPad Safari play later.
@@ -137,8 +152,8 @@ class AudioBus {
   }
 
   play(name: SfxName): void {
-    if (this.muted) return;
-    this.ensure();
+    if (this.muted || !this.ctx) return;
+    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
     if (!this.sfx.has(name) || !this.master) {
       if (this.pending.length < 4) this.pending.push(name);
       return;
@@ -269,7 +284,9 @@ class AudioBus {
 export const audio = new AudioBus();
 
 if (typeof window !== 'undefined') {
-  const unlock = (): void => audio.ensure();
+  const unlock = (): void => audio.unlockFromGesture();
   window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
   window.addEventListener('keydown', unlock, { capture: true });
+  window.addEventListener('touchstart', unlock, { capture: true, passive: true });
+  window.addEventListener('touchend', unlock, { capture: true, passive: true });
 }

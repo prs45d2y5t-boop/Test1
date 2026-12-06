@@ -73,8 +73,17 @@ export function attachKeyboard(onCommand: Command): void {
 }
 
 export function holdButton(el: HTMLElement, onDown: () => void, onUp: () => void): void {
+  let pointerId: number | null = null;
+  const end = (event: PointerEvent) => {
+    if (pointerId === null || event.pointerId !== pointerId) return;
+    pointerId = null;
+    onUp();
+  };
   el.addEventListener('pointerdown', (event) => {
+    if (pointerId !== null) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
     event.preventDefault();
+    pointerId = event.pointerId;
     onDown();
     try {
       el.setPointerCapture(event.pointerId);
@@ -82,6 +91,8 @@ export function holdButton(el: HTMLElement, onDown: () => void, onUp: () => void
       /* synthetic events and a few mobile browsers */
     }
   });
-  el.addEventListener('pointerup', onUp);
-  el.addEventListener('pointercancel', onUp);
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
 }
