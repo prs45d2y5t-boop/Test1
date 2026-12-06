@@ -1,15 +1,97 @@
 import type { SfxName } from '../core/types';
+import dayUrl from '../assets/audio/day.wav';
+import nightUrl from '../assets/audio/night.wav';
+import tensionUrl from '../assets/audio/tension.wav';
+import castUrl from '../assets/audio/cast.wav';
+import biteUrl from '../assets/audio/bite.wav';
+import catchUrl from '../assets/audio/catch.wav';
+import escapeUrl from '../assets/audio/escape.wav';
+import sellUrl from '../assets/audio/sell.wav';
+import buyUrl from '../assets/audio/buy.wav';
+import bumpUrl from '../assets/audio/bump.wav';
+import nightStingUrl from '../assets/audio/night-sting.wav';
+import harborUrl from '../assets/audio/harbor.wav';
+import splashUrl from '../assets/audio/splash.wav';
+import heartUrl from '../assets/audio/heart.wav';
+import tickUrl from '../assets/audio/tick.wav';
+import uiUrl from '../assets/audio/ui.wav';
 
 const SETTINGS = 'tiefenfang-settings';
+
+// The files are normalized hot. These gains keep the bed under the German UI
+// and the reel minigame, while the effects still read as events.
+const DAY_LEVEL = 0.34;
+const NIGHT_LEVEL = 0.3;
+const HARBOR_DUCK = 0.66;
+
+const SFX_URL: Record<SfxName, string> = {
+  cast: castUrl,
+  bite: biteUrl,
+  catch: catchUrl,
+  escape: escapeUrl,
+  sell: sellUrl,
+  buy: buyUrl,
+  bump: bumpUrl,
+  night: nightStingUrl,
+  harbor: harborUrl,
+  splash: splashUrl,
+  heart: heartUrl,
+  tick: tickUrl,
+  ui: uiUrl,
+};
+
+const SFX_GAIN: Record<SfxName, number> = {
+  cast: 0.42,
+  bite: 0.4,
+  catch: 0.36,
+  escape: 0.32,
+  sell: 0.34,
+  buy: 0.3,
+  bump: 0.42,
+  night: 0.34,
+  harbor: 0.24,
+  splash: 0.32,
+  heart: 0.4,
+  tick: 0.13,
+  ui: 0.2,
+};
+
+const MUSIC_URL = { day: dayUrl, night: nightUrl, tension: tensionUrl };
+
+function clamp01(value: number): number {
+  if (Number.isNaN(value)) return 0;
+  return Math.max(0, Math.min(1, value));
+}
+
+function decodeBuffer(ctx: AudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
+  return new Promise((resolve, reject) => {
+    try {
+      const result = ctx.decodeAudioData(data.slice(0), resolve, reject);
+      if (result && typeof result.then === 'function') result.then(resolve, reject);
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
 
 class AudioBus {
   muted = false;
   private ctx: AudioContext | null = null;
-  private ambience: GainNode | null = null;
+  private master: GainNode | null = null;
   private filter: BiquadFilterNode | null = null;
-  private drone: OscillatorNode | null = null;
-  private droneGain: GainNode | null = null;
-  private started = false;
+  private dayGain: GainNode | null = null;
+  private nightGain: GainNode | null = null;
+  private tensionGain: GainNode | null = null;
+  private music = new Map<string, AudioBuffer>();
+  private sfx = new Map<SfxName, AudioBuffer>();
+  private loading: Promise<void> | null = null;
+  private unlocked = false;
+  private pending: SfxName[] = [];
+  private mood = { night: 0, harbor: false, tension: 0 };
+  private appliedNight = -1;
+  private appliedTension = -1;
+  private appliedHarbor = false;
+  private appliedMuted = false;
 
   constructor() {
     try {
@@ -22,7 +104,8 @@ class AudioBus {
 
   toggle(): boolean {
     this.muted = !this.muted;
-    this.applyMute();
+    this.appliedNight = -1;
+    this.applyMood();
     try {
       localStorage.setItem(SETTINGS, JSON.stringify({ muted: this.muted }));
     } catch {
@@ -31,150 +114,179 @@ class AudioBus {
     return this.muted;
   }
 
+  private gesture = false;
+
+  /** Arm audio from a tap or key, then create the context inside that gesture. */
+  unlockFromGesture(): void {
+    this.gesture = true;
+    this.ensure();
+  }
+
+  /** Create and resume the context. No-op until the first tap or key. */
   ensure(): void {
+    if (!this.gesture) return;
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
-    if (!this.ctx) this.ctx = new Ctx();
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
-    if (!this.started) this.startAmbience();
+    if (!this.ctx) {
+      try {
+        this.ctx = new Ctx();
+      } catch {
+        return;
+      }
+    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
+    if (!this.unlocked) {
+      this.unlocked = true;
+      // A silent buffer in the gesture is what lets iPad Safari play later.
+      const buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(this.ctx.destination);
+      try {
+        source.start(0);
+      } catch {
+        /* already running */
+      }
+    }
+    if (!this.loading) this.loading = this.load();
   }
 
   play(name: SfxName): void {
-    if (this.muted) return;
-    this.ensure();
+    if (this.muted || !this.ctx) return;
+    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
+    if (!this.sfx.has(name) || !this.master) {
+      if (this.pending.length < 4) this.pending.push(name);
+      return;
+    }
+    this.spawn(name);
+  }
+
+  setMood(night: number, harbor: boolean, tension = 0): void {
+    this.mood.night = clamp01(night);
+    this.mood.harbor = harbor;
+    this.mood.tension = clamp01(tension);
+    this.applyMood();
+  }
+
+  private async load(): Promise<void> {
     const ctx = this.ctx;
     if (!ctx) return;
-    const now = ctx.currentTime;
-    switch (name) {
-      case 'cast':
-        this.noise(0.18, 0.05, 900, 240);
-        break;
-      case 'bite':
-        this.tone(now, 880, 0.08, 'square', 0.05);
-        this.tone(now + 0.09, 1320, 0.1, 'square', 0.05);
-        break;
-      case 'catch':
-        [523, 659, 784, 1046].forEach((freq, i) => this.tone(now + i * 0.08, freq, 0.18, 'triangle', 0.06));
-        break;
-      case 'escape':
-        this.tone(now, 320, 0.22, 'sawtooth', 0.04, 90);
-        break;
-      case 'sell':
-        [988, 1318, 1568].forEach((freq, i) => this.tone(now + i * 0.07, freq, 0.12, 'square', 0.04));
-        break;
-      case 'buy':
-        this.tone(now, 440, 0.12, 'triangle', 0.05);
-        this.tone(now + 0.1, 660, 0.16, 'triangle', 0.05);
-        break;
-      case 'bump':
-        this.noise(0.28, 0.08, 180, 80);
-        this.tone(now, 70, 0.3, 'sine', 0.07);
-        break;
-      case 'night':
-        this.tone(now, 196, 0.6, 'sine', 0.04);
-        this.tone(now + 0.2, 146, 0.8, 'sine', 0.03);
-        break;
-      case 'harbor':
-        this.tone(now, 523, 0.4, 'sine', 0.04);
-        this.tone(now + 0.18, 392, 0.5, 'sine', 0.03);
-        break;
-      case 'splash':
-        this.noise(0.2, 0.05, 1200, 400);
-        break;
-      case 'heart':
-        this.tone(now, 58, 0.12, 'sine', 0.05);
-        break;
-      case 'tick':
-        this.tone(now, 220, 0.04, 'square', 0.02);
-        break;
-      default:
-        break;
+    try {
+      if (ctx.state === 'suspended') await ctx.resume();
+      const musicJobs = Object.entries(MUSIC_URL).map(async ([name, url]) => {
+        const buffer = await this.fetchBuffer(ctx, url);
+        return [name, buffer] as const;
+      });
+      const sfxJobs = (Object.entries(SFX_URL) as [SfxName, string][]).map(async ([name, url]) => {
+        const buffer = await this.fetchBuffer(ctx, url);
+        return [name, buffer] as const;
+      });
+      const [music, sfx] = await Promise.all([Promise.all(musicJobs), Promise.all(sfxJobs)]);
+      if (this.ctx !== ctx) return;
+      for (const [name, buffer] of music) this.music.set(name, buffer);
+      for (const [name, buffer] of sfx) this.sfx.set(name, buffer);
+      this.startMusic();
+    } catch (error) {
+      console.warn('Tiefenfang audio failed to load', error);
     }
   }
 
-  setMood(night: number, harbor: boolean): void {
-    if (!this.filter || !this.ambience || !this.droneGain || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    const freq = harbor ? 700 : 420 - night * 220;
-    this.filter.frequency.setTargetAtTime(freq, now, 0.4);
-    const gain = this.muted ? 0 : harbor ? 0.018 : 0.03;
-    this.ambience.gain.setTargetAtTime(gain, now, 0.3);
-    this.droneGain.gain.setTargetAtTime(this.muted ? 0 : night * 0.02, now, 0.4);
+  private async fetchBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer> {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`audio ${response.status}`);
+    return decodeBuffer(ctx, await response.arrayBuffer());
   }
 
-  private startAmbience(): void {
-    if (!this.ctx || this.started) return;
-    this.started = true;
+  private startMusic(): void {
     const ctx = this.ctx;
-    const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+    const day = this.music.get('day');
+    const night = this.music.get('night');
+    const tension = this.music.get('tension');
+    if (!ctx || !day || !night || !tension || this.master) return;
+    this.master = ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 1;
+    this.filter = ctx.createBiquadFilter();
+    this.filter.type = 'lowpass';
+    this.filter.frequency.value = 8200;
+    const musicBus = ctx.createGain();
+    musicBus.connect(this.filter);
+    this.filter.connect(this.master);
+    this.master.connect(ctx.destination);
+    this.dayGain = this.loop(day, musicBus);
+    this.nightGain = this.loop(night, musicBus);
+    this.tensionGain = this.loop(tension, musicBus);
+    this.appliedNight = -1;
+    this.applyMood();
+    this.flush();
+  }
+
+  private loop(buffer: AudioBuffer, bus: GainNode): GainNode {
+    const ctx = this.ctx!;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
-    this.filter = ctx.createBiquadFilter();
-    this.filter.type = 'lowpass';
-    this.filter.frequency.value = 480;
-    this.ambience = ctx.createGain();
-    this.ambience.gain.value = this.muted ? 0 : 0.028;
-    source.connect(this.filter);
-    this.filter.connect(this.ambience);
-    this.ambience.connect(ctx.destination);
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    source.connect(gain);
+    gain.connect(bus);
     source.start();
-    this.drone = ctx.createOscillator();
-    this.drone.type = 'sine';
-    this.drone.frequency.value = 55;
-    this.droneGain = ctx.createGain();
-    this.droneGain.gain.value = 0;
-    this.drone.connect(this.droneGain);
-    this.droneGain.connect(ctx.destination);
-    this.drone.start();
+    return gain;
   }
 
-  private applyMute(): void {
-    if (!this.ambience || !this.droneGain || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    if (this.muted) {
-      this.ambience.gain.setTargetAtTime(0, now, 0.05);
-      this.droneGain.gain.setTargetAtTime(0, now, 0.05);
-    }
+  private flush(): void {
+    const queued = this.pending.splice(0, this.pending.length);
+    if (this.muted) return;
+    for (const name of queued) this.spawn(name);
   }
 
-  private tone(when: number, freq: number, dur: number, type: OscillatorType, volume: number, slideTo?: number): void {
-    if (!this.ctx) return;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, when);
-    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), when + dur);
-    gain.gain.setValueAtTime(volume, when);
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(when);
-    osc.stop(when + dur + 0.02);
-  }
-
-  private noise(dur: number, volume: number, from: number, to: number): void {
-    if (!this.ctx) return;
+  private spawn(name: SfxName): void {
     const ctx = this.ctx;
-    const length = Math.floor(ctx.sampleRate * dur);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+    const buffer = this.sfx.get(name);
+    const master = this.master;
+    if (!ctx || !buffer || !master) return;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(from, ctx.currentTime);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(60, to), ctx.currentTime + dur);
     const gain = ctx.createGain();
-    gain.gain.value = volume;
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.gain.value = SFX_GAIN[name];
+    source.connect(gain);
+    gain.connect(master);
     source.start();
+  }
+
+  private applyMood(): void {
+    if (!this.dayGain || !this.nightGain || !this.tensionGain || !this.master || !this.filter || !this.ctx) return;
+    const { night, harbor, tension } = this.mood;
+    if (
+      Math.abs(night - this.appliedNight) < 0.004
+      && Math.abs(tension - this.appliedTension) < 0.012
+      && harbor === this.appliedHarbor
+      && this.muted === this.appliedMuted
+    ) {
+      return;
+    }
+    this.appliedNight = night;
+    this.appliedTension = tension;
+    this.appliedHarbor = harbor;
+    this.appliedMuted = this.muted;
+    const now = this.ctx.currentTime;
+    const duck = harbor ? HARBOR_DUCK : 1;
+    const ease = 1 - tension * night * 0.12;
+    this.dayGain.gain.setTargetAtTime((1 - night) * duck * ease * DAY_LEVEL, now, 0.7);
+    this.nightGain.gain.setTargetAtTime(night * duck * ease * NIGHT_LEVEL, now, 0.7);
+    const bed = harbor ? 0 : night * (0.045 + tension * 0.18);
+    this.tensionGain.gain.setTargetAtTime(bed, now, 0.45);
+    const open = 8200 - night * 3600;
+    this.filter.frequency.setTargetAtTime(harbor ? Math.min(open, 2800) : open, now, 0.6);
+    this.master.gain.setTargetAtTime(this.muted ? 0 : 1, now, this.muted ? 0.04 : 0.12);
   }
 }
 
 export const audio = new AudioBus();
+
+if (typeof window !== 'undefined') {
+  const unlock = (): void => audio.unlockFromGesture();
+  window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+  window.addEventListener('keydown', unlock, { capture: true });
+  window.addEventListener('touchstart', unlock, { capture: true, passive: true });
+  window.addEventListener('touchend', unlock, { capture: true, passive: true });
+}

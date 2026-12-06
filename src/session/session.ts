@@ -3,7 +3,7 @@ import type { Band, GameEvent, GameState, ModalId, PlacedFish, Species, UpgradeI
 import { clamp, mulberry32, uid } from '../core/rng';
 import { getSpecies } from '../data/species';
 import { upgradeDef } from '../data/upgrades';
-import { BAND_DEPTH, BAND_LABEL, DOCK_X, FISH_MIN_X, WATERLINE, bandAllowed, depthToY, zoneAt, zoneName } from '../data/zones';
+import { BAND_DEPTH, BAND_LABEL, DOCK_X, FISH_MIN_X, SUNKEN_LIGHT, WATERLINE, bandAllowed, depthToY, zoneAt, zoneName } from '../data/zones';
 import { cargoValue, fishValue, sellAll, tryBuy } from '../economy/economy';
 import { Fishing } from '../fishing/fishing';
 import { tuningFor } from '../fishing/reel';
@@ -11,7 +11,7 @@ import { rollSpecies } from '../fishing/roll';
 import { canPlace, findSpot, holdDims, shapeOf } from '../inventory/hold';
 import { saveGame } from '../save/save';
 import { isNight } from '../time/clock';
-import { createDiver, stepDiver, type Diver } from '../diving/diving';
+import { createDiver, netScore, stepDiver, type Diver } from '../diving/diving';
 import { consumeAction, keys } from '../input/input';
 import { TARGET, createAmbient, spawnAmbient, swimAmbient, zoneCount, type AmbientFish } from '../world/ambient';
 import { nextBoatX, stepVelocity } from '../world/boat';
@@ -87,7 +87,8 @@ export class Session {
   }
 
   private tickWorld(dt: number, paused: boolean): void {
-    for (const fish of this.ambient) swimAmbient(fish, dt, this.time);
+    const attract = isNight(this.state.minutes) ? SUNKEN_LIGHT : null;
+    for (const fish of this.ambient) swimAmbient(fish, dt, this.time, attract);
     this.maintainAmbient(dt);
     if (!paused) this.updateClockAndPanic(dt);
     this.saveAcc += dt;
@@ -109,7 +110,7 @@ export class Session {
       this.toast(
         gated.hit === 'reef'
           ? 'Die Strömung vor dem Riff ist zu stark. Ein besserer Motor würde helfen.'
-          : 'Der Graben bleibt zu. Du brauchst Motor und Leine der Stufe 2.',
+          : 'Die Rinne bleibt zu. Du brauchst Motor und Leine der Stufe 2.',
       );
     }
     this.state.boatX = gated.x;
@@ -129,7 +130,7 @@ export class Session {
     if (zone === 'harbor' && previous !== 'harbor' && isNight(this.state.minutes) && !this.state.flags.nightDocked) {
       this.state.flags.nightDocked = true;
       this.state.stats.nights += 1;
-      this.banner('Du hast die Nacht überstanden. Lichterhafen hält die Dunkelheit aus.');
+      this.banner('Du hast die Nacht überstanden. Leuchtholm hält.');
       this.events.push({ type: 'sfx', name: 'harbor' });
       this.persist();
     }
@@ -139,7 +140,7 @@ export class Session {
     }
     if (zone === 'trench' && !this.state.flags.seenTrench) {
       this.state.flags.seenTrench = true;
-      this.banner('Der Graben. Hier unten ist das Licht nur zu Gast.');
+      this.banner('Die Rinne. Hier unten ist das Licht nur zu Gast.');
     }
     this.bump();
   }
@@ -198,12 +199,13 @@ export class Session {
     const rarity = species?.rarity ?? 'common';
     const window = (easy ? 1.15 : biteBase(rarity)) + this.state.upgrades.rod * 0.07;
     this.fishing.cast(species, BAND_DEPTH[this.selectedBand], window, tuningFor(rarity, this.state.upgrades.rod, easy), easy);
+    this.markSunkenLight(this.state.boatX);
     this.events.push({ type: 'sfx', name: 'cast' });
     if (this.state.tutorialStep < 2) this.state.tutorialStep = 2;
     this.bump();
   }
 
-  private onCaught(species: Species): void {
+  private onCaught(species: Species, fromNet = false): void {
     const night = isNight(this.state.minutes);
     const value = fishValue(species, night);
     const entry = this.state.journal[species.id] ?? { caught: 0, best: 0 };
@@ -236,7 +238,7 @@ export class Session {
     this.events.push({ type: 'sfx', name: 'catch' });
     this.events.push({ type: 'shake', ms: 160 });
     this.events.push({ type: 'splash', x: this.diver?.x ?? this.state.boatX + 20, y: this.diver?.y ?? depthToY(this.fishing.castDepth || 0.2) });
-    this.removeNearest(species.id, this.diver?.x ?? this.state.boatX);
+    if (!fromNet) this.removeNearest(species.id, this.state.boatX);
     this.castCooldown = 0.2;
     this.bump();
     this.persist();
@@ -351,15 +353,31 @@ export class Session {
     if (this.diver && this.diver.oxygen <= 0) this.endDive('air');
   }
 
+  private markSunkenLight(x: number): void {
+    if (this.state.flags.witnessedLight) return;
+    if (!isNight(this.state.minutes) || zoneAt(x) !== 'trench') return;
+    this.state.flags.witnessedLight = true;
+    this.banner('Kaltes Licht in der Tiefe.');
+    this.persist();
+  }
+
+  private noteLightReturn(): void {
+    if (!this.state.flags.witnessedLight || this.state.flags.lightSpeakerSet) return;
+    this.state.flags.lightSpeakerSet = true;
+    this.state.flags.lightBySilke = isNight(this.state.minutes);
+  }
+
   private netFish(): void {
     if (!this.diver) return;
+    const diver = this.diver;
+    this.markSunkenLight(diver.x);
     let best: AmbientFish | null = null;
-    let bestDist = 78;
+    let bestScore = Infinity;
     for (const fish of this.ambient) {
-      const dist = Math.hypot(fish.x - this.diver.x, fish.y - this.diver.y);
-      if (dist < bestDist) {
+      const score = netScore(fish.x - diver.x, fish.y - diver.y);
+      if (score <= 1 && score < bestScore) {
         best = fish;
-        bestDist = dist;
+        bestScore = score;
       }
     }
     if (!best) {
@@ -367,7 +385,7 @@ export class Session {
       return;
     }
     this.ambient = this.ambient.filter((fish) => fish.id !== best!.id);
-    this.onCaught(getSpecies(best.speciesId));
+    this.onCaught(getSpecies(best.speciesId), true);
   }
 
   canDive(): boolean {
@@ -383,7 +401,7 @@ export class Session {
 
   startDive(): void {
     if (!this.canDive()) {
-      this.toast('Tauchen geht mit Brille, am Riff oder im Graben, und nicht während des Angelns.');
+      this.toast('Tauchen geht mit Brille, am Riff oder in der Rinne, und nicht während des Angelns.');
       return;
     }
     this.diver = createDiver(this.state.boatX);
@@ -415,6 +433,7 @@ export class Session {
       this.toast('Leg am Steg an. Er liegt im Westen.');
       return;
     }
+    this.noteLightReturn();
     this.modal = 'harbor';
     if (this.state.tutorialStep === 5) this.state.tutorialStep = 6;
     this.events.push({ type: 'sfx', name: 'harbor' });
@@ -472,7 +491,7 @@ export class Session {
     this.events.push({ type: 'sfx', name: 'buy' });
     this.toast(`${upgradeDef(id).name} verbessert.`);
     if (id === 'engine' && before === 0) this.banner('Das Riff im Osten ist jetzt erreichbar.');
-    if (id === 'line' && this.state.upgrades.line === 2) this.banner('Die Leine reicht bis in den Graben.');
+    if (id === 'line' && this.state.upgrades.line === 2) this.banner('Die Leine reicht bis in die Rinne.');
     if (id === 'lantern') this.banner('Die Laterne brennt. Die Nacht wird etwas leiser.');
     if (id === 'mask') this.banner('Die Taucherbrille sitzt. Am Riff kannst du hinabsteigen.');
     if (this.state.tutorialStep === 6) this.state.tutorialStep = 99;
@@ -500,7 +519,7 @@ export class Session {
     this.state.panic = 0;
     this.state.flags.nightDocked = false;
     this.wasNight = false;
-    this.banner('Der Morgen in Lichterhafen ist still.');
+    this.banner('Der Morgen in Leuchtholm ist still.');
     this.events.push({ type: 'sfx', name: 'harbor' });
     this.bump();
     this.persist();
@@ -614,7 +633,7 @@ const HINTS = [
   'Wenn „Anhauen!“ erscheint, tippe sofort.',
   'Halte den grünen Bereich auf dem Fisch. Gedrückt halten hebt ihn, loslassen senkt ihn.',
   'Der Fang liegt im Laderaum. Fische haben Formen — schiebe sie ins Gitter, tippe zum Aufnehmen.',
-  'Segle zurück zum Steg und lege an. Verkaufe den Fang und kauf dir einen Motor.',
+  'Segle zurück zum Steg und lege an. Bei Hanne verkaufst du den Fang und kaufst den Motor.',
 ];
 
 function biteBase(rarity: Species['rarity']): number {

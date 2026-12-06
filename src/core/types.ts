@@ -17,7 +17,8 @@ export type SfxName =
   | 'harbor'
   | 'splash'
   | 'heart'
-  | 'tick';
+  | 'tick'
+  | 'ui';
 
 export type Shape = number[][];
 

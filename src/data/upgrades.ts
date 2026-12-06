@@ -21,10 +21,10 @@ export const UPGRADES: UpgradeDef[] = [
   {
     id: 'line',
     name: 'Leine',
-    blurb: 'Mehr Tiefe. Stufe 2 öffnet den Graben.',
+    blurb: 'Mehr Tiefe. Stufe 2 öffnet die Rinne.',
     max: 2,
     prices: [55, 220],
-    levels: ['Erreicht die mittlere Tiefe.', 'Erreicht den Grund und öffnet den Graben.'],
+    levels: ['Erreicht die mittlere Tiefe.', 'Erreicht den Grund und öffnet die Rinne.'],
   },
   {
     id: 'rod',
@@ -57,7 +57,7 @@ export const UPGRADES: UpgradeDef[] = [
   {
     id: 'mask',
     name: 'Taucherbrille',
-    blurb: 'Kurze Tauchgänge am Riff und im Graben.',
+    blurb: 'Kurze Tauchgänge am Riff und in der Rinne.',
     max: 1,
     prices: [160],
     levels: ['Du kannst hinabsteigen und Fische mit dem Netz holen.'],
