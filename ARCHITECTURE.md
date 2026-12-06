@@ -29,7 +29,7 @@ Time does not advance while a modal is open or while the boat is idle at the pie
 | `src/diving/diving.ts` | Oxygen and swim limits. |
 | `src/save/save.ts` | `localStorage` key `tiefenfang-save-v1`. |
 | `src/art/sprites.ts` | Procedural canvases. `fishIcon()` for the DOM. |
-| `src/audio/audio.ts` | Web Audio noise and tones. No audio files. |
+| `src/audio/audio.ts` | Day and night loops, the night-tension bed, and effects. Web Audio, unlocked on the first tap or key. |
 | `src/ui/ui.ts` | German HUD, touch controls, hold, shop, journal. |
 | `src/scenes/SeaScene.ts` | Camera, boat, line, day/night paint. |
 
@@ -57,6 +57,16 @@ An upgrade needs an `UpgradeId`, a definition in `upgrades.ts`, a default of `0`
 - Pause the clock while a modal is open.
 - Call `session.persist()` after catches, sales and purchases. The five-second autosave covers movement.
 
+## Audio
+
+`src/assets/audio` holds original wav files from `scripts/render-audio.py`. Phaser's own audio stays off (`audio: { noAudio: true }`) so this one graph is the only one running.
+
+Nothing is created until a pointer or key gesture. `ensure()` then resumes the context and plays a one-sample silent buffer, which is the unlock iPad Safari requires. Music does not start before that, even if a scene is already updating.
+
+The day loop and the night loop crossfade with `sampleSky().night`, so dusk and dawn follow the sky. At the dock the bed ducks and the lowpass closes a little. Out on the water after dark, `tension.wav` sits quietly underneath and grows with the unease meter. Effects cover the cast, the bite, landing a fish, a sale, interface taps, the reel, and the moment night falls. Mute lives in `tiefenfang-settings` and closes the master gain.
+
+Both builds inline the wav files. The normal build does it with `assetsInlineLimit`. `vite-plugin-singlefile` then folds that bundle into `artifacts/tiefenfang.html`.
+
 ## Builds
 
-`npm run build` emits a normal static site in `dist/` (`base: './'`). `npm run build:single` uses `vite-plugin-singlefile` and copies the result to `artifacts/tiefenfang.html`. Concept JPEGs are imported from TypeScript so the single file inlines them.
+`npm run build` emits a normal static site in `dist/` (`base: './'`). `npm run build:single` uses `vite-plugin-singlefile` and copies the result to `artifacts/tiefenfang.html`. Concept JPEGs and the wav files are imported from TypeScript so the single file inlines them.
