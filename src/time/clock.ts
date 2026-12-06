@@ -39,15 +39,15 @@ interface SkyKey {
 }
 
 const KEYS: SkyKey[] = [
-  { m: 0, top: '#070b16', hor: '#1a2744', sea: '#071525', deep: '#04070e', fog: 0.55 },
-  { m: 300, top: '#14182c', hor: '#3a3a58', sea: '#0c2438', deep: '#061018', fog: 0.32 },
-  { m: 390, top: '#f0a07a', hor: '#ffd6a8', sea: '#1d6e98', deep: '#0a3050', fog: 0.08 },
-  { m: 480, top: '#6eb6e0', hor: '#d8f0ff', sea: '#1f7eb0', deep: '#0a3a62', fog: 0 },
-  { m: 960, top: '#6eb6e0', hor: '#d8f0ff', sea: '#1f7eb0', deep: '#0a3a62', fog: 0 },
-  { m: 1080, top: '#f08a5a', hor: '#ffc48a', sea: '#185880', deep: '#082848', fog: 0.08 },
-  { m: 1200, top: '#14182e', hor: '#3a3058', sea: '#0c2844', deep: '#050d18', fog: 0.3 },
-  { m: 1320, top: '#070b16', hor: '#1a2744', sea: '#071525', deep: '#04070e', fog: 0.5 },
-  { m: 1440, top: '#070b16', hor: '#1a2744', sea: '#071525', deep: '#04070e', fog: 0.55 },
+  { m: 0, top: '#070c18', hor: '#1a4060', sea: '#14586c', deep: '#071820', fog: 0.4 },
+  { m: 300, top: '#161c34', hor: '#3a4c68', sea: '#103e54', deep: '#081820', fog: 0.26 },
+  { m: 360, top: '#f2a06a', hor: '#ffe0b0', sea: '#1d7eaa', deep: '#0c4870', fog: 0.05 },
+  { m: 430, top: '#4ea6e4', hor: '#fff0c8', sea: '#1c92c8', deep: '#0d4f86', fog: 0 },
+  { m: 960, top: '#3f98dc', hor: '#fff3d4', sea: '#1788c0', deep: '#0c4a80', fog: 0 },
+  { m: 1080, top: '#e88858', hor: '#ffc898', sea: '#166898', deep: '#0a3858', fog: 0.05 },
+  { m: 1200, top: '#10182c', hor: '#243a58', sea: '#124858', deep: '#071820', fog: 0.24 },
+  { m: 1320, top: '#070c18', hor: '#1a4060', sea: '#14586c', deep: '#071820', fog: 0.38 },
+  { m: 1440, top: '#070c18', hor: '#1a4060', sea: '#14586c', deep: '#071820', fog: 0.4 },
 ];
 
 export function sampleSky(minutes: number): SkySample {
