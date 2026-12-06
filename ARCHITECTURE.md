@@ -25,20 +25,21 @@ Time does not advance while a modal is open or while the boat is idle at the pie
 | `src/fishing/reel.ts` | The tension minigame. Pure and frame-stepped. |
 | `src/inventory/hold.ts` | Grid shapes, rotation, placement. |
 | `src/economy/economy.ts` | Sale value and purchases. |
-| `src/time/clock.ts` | Clock, day phase, sky colors. |
+| `src/time/clock.ts` | Clock, day phase, sky colors. Day is a clear blue with a warm horizon. Night is navy with a cyan sea and mist. |
 | `src/diving/diving.ts` | Oxygen and swim limits. |
 | `src/save/save.ts` | `localStorage` key `tiefenfang-save-v1`. |
-| `src/art/sprites.ts` | Procedural canvases. `fishIcon()` for the DOM. |
+| `src/art/pixels.ts` | `Pix`, the nearest-neighbor canvas used by every sprite. |
+| `src/art/sprites.ts` | Pixel canvases. Keys include `boat`, `boat-night`, houses, lighthouse, `kelp-*`, `kelp-t*`, `coral-0`…`5`, rocks, and `fish-${id}`. `fishIcon()` for the DOM. |
 | `src/audio/audio.ts` | Web Audio noise and tones. No audio files. |
 | `src/ui/ui.ts` | German HUD, touch controls, hold, shop, journal. |
-| `src/scenes/SeaScene.ts` | Camera, boat, line, day/night paint. |
+| `src/scenes/SeaScene.ts` | Camera, boat, line, day/night paint, light shafts, caustics, trench glow. |
 
 `window.__tiefenfang` exposes read-only getters for debugging. `debug.setMinutes` and `debug.addMoney` exist for automated playthroughs. They are not shown in the UI.
 
 ## Adding a species
 
 1. Add an entry to `SPECIES` in `src/data/species.ts`. `id` must be unique. `shape` is a grid of 0/1, rows of equal length. Keep it inside the starting 6×4 hold if it should be catchable on day one.
-2. Draw it in `drawFish()` in `src/art/sprites.ts`. The texture key is `fish-${id}`.
+2. Draw it in `drawFish()` in `src/art/sprites.ts`. The texture key is `fish-${id}`. Keep the head on the left. The scene flips the sprite when it swims right and scales a normal fish at 2 and an aberration at 2.35.
 3. Do not change the save version unless stored fields change. Old saves simply lack the new journal entry until the fish is caught.
 
 Zone and depth already gate the roll. `when: 'night'` hides the fish during the day. `rarity: 'aberrant'` is boosted by the lantern and only makes sense with `when: 'night'`. Ambient fish ignore aberrations until `Session` spawns them after dark.
@@ -56,6 +57,14 @@ An upgrade needs an `UpgradeId`, a definition in `upgrades.ts`, a default of `0`
 - Touch targets stay at least 44px, primary actions at least 56px. Do not hide a required action behind hover.
 - Pause the clock while a modal is open.
 - Call `session.persist()` after catches, sales and purchases. The five-second autosave covers movement.
+
+## Look
+
+Sprites are original pixel canvases, not imported game art. `Pix` in `src/art/pixels.ts` draws them at 1 texel per unit. The scene scales the boat at 2, fish at 2 (aberrations at 2.35), and the lighthouse and houses at about 2, with nearest filtering.
+
+Day water is a bright blue with a warm horizon, white clouds, and pale light shafts. Night keeps the playfield readable: a cold cyan sea, moon, mist bands, and a dark wash that only thickens when the fog value (including unease) climbs. The trench walls are rocky with a cyan rim and a few drifting sparks. Kelp in the bay and reef is green; trench kelp uses `kelp-t*`. The reef floor holds six coral shapes. `boat-night` fades in over the red day boat after dusk. The lantern sprite still appears only when that upgrade is owned.
+
+Zone gates, fish ids, the dive-net distance, and the clock rules are unchanged. Sky colors and the fog painting are presentation.
 
 ## Builds
 

@@ -81,9 +81,10 @@ node scripts/playthrough.mjs
 
 ## Credits
 
-- Code, procedural sprites and synthesized audio are original.
+- Code, pixel sprites, terrain and synthesized audio are original.
+- The side-view sprites (boat, harbor, lighthouse, kelp, reef, trench, every fish) are hand-built pixel art in this repo. Silhouettes and palettes follow the project concept paintings. Nothing was traced from another game.
 - Concept paintings in `src/assets` (day harbor, night trench, fish chart) were supplied for this project and are used as the title, the night crossfade and the journal banner.
-- No assets from Dredge, Dave the Diver, or other games.
+- No assets from Dredge, Dave the Diver, or other games. No CC0 or third-party art packs are included.
 - UI type uses the system font stack (Avenir Next on iPad, Segoe UI / system-ui elsewhere).
 
 ## Save data
