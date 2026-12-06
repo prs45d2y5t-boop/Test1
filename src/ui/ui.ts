@@ -200,8 +200,10 @@ function bindStatic(): void {
   });
   on('btn-menu', () => activeSession?.openModal('pause'));
   on('btn-mute', () => {
+    const wasMuted = audio.muted;
     const muted = audio.toggle();
     setText('btn-mute', muted ? 'Stumm' : 'Ton');
+    if (wasMuted) audio.play('ui');
   });
   on('btn-hold', () => activeSession?.openModal('inventory'));
   on('btn-journal', () => activeSession?.openModal('journal'));
@@ -268,6 +270,7 @@ export function handleCommand(command: string): void {
   const session = activeSession;
   audio.ensure();
   if (command === 'close') {
+    audio.play('ui');
     if (session?.modal) session.closeModal();
     else if (!session) document.getElementById('modal-root')!.innerHTML = '';
     return;
@@ -279,9 +282,14 @@ export function handleCommand(command: string): void {
   else if (command === 'journal') session.modal === 'journal' ? session.closeModal() : session.openModal('journal');
   else if (command === 'rotate') session.rotateHand();
   else if (command === 'mute') {
+    if (!audio.muted) audio.play('ui');
+    const wasMuted = audio.muted;
     const muted = audio.toggle();
     setText('btn-mute', muted ? 'Stumm' : 'Ton');
+    if (wasMuted) audio.play('ui');
+    return;
   }
+  audio.play('ui');
 }
 
 function showTitle(): void {
@@ -529,6 +537,12 @@ function onModalClick(event: Event): void {
   const act = target.dataset.act ?? '';
   const arg = target.dataset.arg ?? '';
   const session = activeSession;
+  audio.ensure();
+  if (act === 'mute') {
+    if (!audio.muted) audio.play('ui');
+  } else if (act !== 'sell' && act !== 'buy') {
+    audio.play('ui');
+  }
   if (act === 'dismiss') {
     document.getElementById('modal-root')!.innerHTML = '';
     return;
@@ -559,9 +573,11 @@ function onModalClick(event: Event): void {
   } else if (act === 'controls') session.openModal('controls');
   else if (act === 'journal') session.openModal('journal');
   else if (act === 'mute') {
+    const wasMuted = audio.muted;
     const muted = audio.toggle();
     setText('btn-mute', muted ? 'Stumm' : 'Ton');
     session.toast(muted ? 'Ton aus.' : 'Ton an.');
+    if (wasMuted) audio.play('ui');
   } else if (act === 'wipe') {
     clearSave();
     setActiveSession(null);
@@ -594,6 +610,7 @@ function onModalUp(event: PointerEvent): void {
     return;
   }
   const cell = cellFromPoint(event.clientX, event.clientY);
+  audio.play('ui');
   if (drag.moved && cell) activeSession.moveFish(drag.uid, cell.x, cell.y);
   else if (!drag.moved) activeSession.pickUp(drag.uid);
   drag = null;
@@ -604,6 +621,7 @@ document.addEventListener('pointerup', (event) => {
   if (drag) return;
   const cell = (event.target as HTMLElement).closest?.('.cell') as HTMLElement | null;
   if (!cell || !activeSession?.hand) return;
+  audio.play('ui');
   activeSession.placeHand(Number(cell.dataset.x), Number(cell.dataset.y));
   syncUi(activeSession);
 });
@@ -633,6 +651,8 @@ function setText(id: string, text: string): void {
 function on(id: string, fn: () => void): void {
   document.getElementById(id)?.addEventListener('click', (event) => {
     event.preventDefault();
+    audio.ensure();
+    audio.play('ui');
     fn();
   });
 }

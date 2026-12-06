@@ -103,8 +103,8 @@ export class SeaScene extends Phaser.Scene {
       if (event.type === 'banner') this.splash(session.state.boatX, WATERLINE + 10);
     }
     this.drawWorld(session, dt);
-    const night = isNight(session.state.minutes) ? 1 : 0;
-    audio.setMood(night, session.state.boatX < 1450);
+    const skyNow = sampleSky(session.state.minutes);
+    audio.setMood(skyNow.night, session.state.boatX < 1450, session.state.panic / 100);
     if (session.fishing.phase === 'reeling' && (keys.holding || keys.spaceDown)) {
       this.tickAcc += dt;
       if (this.tickAcc > 0.16) {
