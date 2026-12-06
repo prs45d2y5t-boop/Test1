@@ -33,7 +33,7 @@ Time does not advance while a modal is open or while the boat is idle at the pie
 | `src/ui/ui.ts` | German HUD, touch controls, hold, shop, journal. |
 | `src/scenes/SeaScene.ts` | Camera, boat, line, day/night paint. |
 
-`window.__tiefenfang` exposes read-only getters for debugging. `debug.setMinutes` and `debug.addMoney` exist for automated playthroughs. They are not shown in the UI.
+`window.__tiefenfang` exposes read-only getters for debugging. `debug.setMinutes` and `debug.addMoney` exist for automated playthroughs. They are not shown in the UI. `?test=1` adds the diver position, the live net reach, and the ambient fish to that same object.
 
 ## Adding a species
 

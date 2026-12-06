@@ -4,6 +4,7 @@ import { sellAll, tryBuy } from '../src/economy/economy';
 import { makeReel, stepReel, tuningFor } from '../src/fishing/reel';
 import { rollSpecies } from '../src/fishing/roll';
 import { canPlace, findSpot, holdDims, rotateShape } from '../src/inventory/hold';
+import { netInReach } from '../src/diving/diving';
 import { isNight } from '../src/time/clock';
 import { nextBoatX } from '../src/world/boat';
 import type { Shape } from '../src/core/types';
@@ -64,5 +65,14 @@ const rolled = rollSpecies(bay, 'bay', 'shallow', false, () => 0);
 assert.ok(rolled);
 assert.equal(rolled?.zone, 'bay');
 assert.equal(rollSpecies(bay, 'trench', 'deep', false, () => 0.99)?.when === 'night', false);
+
+assert.equal(netInReach(0, 0), true);
+assert.equal(netInReach(78, 0), true);
+assert.equal(netInReach(150, 20), true);
+assert.equal(netInReach(160, 0), true);
+assert.equal(netInReach(161, 0), false);
+assert.equal(netInReach(0, 108), true);
+assert.equal(netInReach(0, 133), false);
+assert.equal(netInReach(640, 200), false);
 
 console.log('logic tests passed');

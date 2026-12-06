@@ -7,6 +7,7 @@ import { UPGRADES } from '../data/upgrades';
 import { BAND_LABEL, DOCK_X, WORLD_WIDTH, bandAllowed, zoneAt } from '../data/zones';
 import { fishValue } from '../economy/economy';
 import { holdDims } from '../inventory/hold';
+import { NET_REACH_X, NET_REACH_Y } from '../diving/diving';
 import { holdButton, keys } from '../input/input';
 import { clearSave, hasSave, loadGame } from '../save/save';
 import { Session, activeSession, setActiveSession } from '../session/session';
@@ -17,6 +18,7 @@ import nightUrl from '../assets/nacht.jpg';
 import fishUrl from '../assets/fische.jpg';
 
 const CELL = 46;
+const qaTest = new URLSearchParams(window.location.search).get('test') === '1';
 let phaser: Phaser.Game | null = null;
 let renderedRevision = -1;
 let journalFocus = '';
@@ -616,6 +618,24 @@ function publish(session: Session): void {
     setHolding(held: boolean) { keys.holding = held; },
     debug: session.debug,
   };
+  if (!qaTest || !window.__tiefenfang) return;
+  Object.defineProperties(window.__tiefenfang, {
+    diverX: { enumerable: true, get: () => session.diver?.x ?? null },
+    diverY: { enumerable: true, get: () => session.diver?.y ?? null },
+    netReachX: { enumerable: true, value: NET_REACH_X },
+    netReachY: { enumerable: true, value: NET_REACH_Y },
+    journalIds: { enumerable: true, get: () => Object.keys(session.state.journal) },
+    fish: {
+      enumerable: true,
+      get: () => session.ambient.map((fish) => ({
+        id: fish.id,
+        speciesId: fish.speciesId,
+        x: fish.x,
+        y: fish.y,
+        aberrant: fish.aberrant,
+      })),
+    },
+  });
 }
 
 declare global {

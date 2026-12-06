@@ -34,16 +34,21 @@ class AudioBus {
   ensure(): void {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
-    if (!this.ctx) this.ctx = new Ctx();
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (!this.ctx) {
+      try {
+        this.ctx = new Ctx();
+      } catch {
+        return;
+      }
+    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
     if (!this.started) this.startAmbience();
   }
 
   play(name: SfxName): void {
-    if (this.muted) return;
-    this.ensure();
+    if (this.muted || !this.ctx) return;
+    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
     const ctx = this.ctx;
-    if (!ctx) return;
     const now = ctx.currentTime;
     switch (name) {
       case 'cast':

@@ -11,7 +11,7 @@ import { rollSpecies } from '../fishing/roll';
 import { canPlace, findSpot, holdDims, shapeOf } from '../inventory/hold';
 import { saveGame } from '../save/save';
 import { isNight } from '../time/clock';
-import { createDiver, stepDiver, type Diver } from '../diving/diving';
+import { createDiver, netScore, stepDiver, type Diver } from '../diving/diving';
 import { consumeAction, keys } from '../input/input';
 import { TARGET, createAmbient, spawnAmbient, swimAmbient, zoneCount, type AmbientFish } from '../world/ambient';
 import { nextBoatX, stepVelocity } from '../world/boat';
@@ -203,7 +203,7 @@ export class Session {
     this.bump();
   }
 
-  private onCaught(species: Species): void {
+  private onCaught(species: Species, fromNet = false): void {
     const night = isNight(this.state.minutes);
     const value = fishValue(species, night);
     const entry = this.state.journal[species.id] ?? { caught: 0, best: 0 };
@@ -236,7 +236,7 @@ export class Session {
     this.events.push({ type: 'sfx', name: 'catch' });
     this.events.push({ type: 'shake', ms: 160 });
     this.events.push({ type: 'splash', x: this.diver?.x ?? this.state.boatX + 20, y: this.diver?.y ?? depthToY(this.fishing.castDepth || 0.2) });
-    this.removeNearest(species.id, this.diver?.x ?? this.state.boatX);
+    if (!fromNet) this.removeNearest(species.id, this.state.boatX);
     this.castCooldown = 0.2;
     this.bump();
     this.persist();
@@ -353,13 +353,14 @@ export class Session {
 
   private netFish(): void {
     if (!this.diver) return;
+    const diver = this.diver;
     let best: AmbientFish | null = null;
-    let bestDist = 78;
+    let bestScore = Infinity;
     for (const fish of this.ambient) {
-      const dist = Math.hypot(fish.x - this.diver.x, fish.y - this.diver.y);
-      if (dist < bestDist) {
+      const score = netScore(fish.x - diver.x, fish.y - diver.y);
+      if (score <= 1 && score < bestScore) {
         best = fish;
-        bestDist = dist;
+        bestScore = score;
       }
     }
     if (!best) {
@@ -367,7 +368,7 @@ export class Session {
       return;
     }
     this.ambient = this.ambient.filter((fish) => fish.id !== best!.id);
-    this.onCaught(getSpecies(best.speciesId));
+    this.onCaught(getSpecies(best.speciesId), true);
   }
 
   canDive(): boolean {
