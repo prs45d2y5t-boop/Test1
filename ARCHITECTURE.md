@@ -1,0 +1,62 @@
+# Architecture
+
+Tiefenfang is a static Phaser 3 + TypeScript game built with Vite. Phaser draws the sea. HTML draws the interface. Game rules live in plain TypeScript modules that do not import Phaser, so they can be tested with `tsx` and extended without touching the renderer.
+
+## Runtime
+
+`src/main.ts` boots Phaser and the DOM UI. `BootScene` (and `SeaScene`, if the player starts before boot finishes) uploads procedural canvases as textures. `SeaScene` is the only gameplay scene. It calls `session.update`, then draws.
+
+`Session` (`src/session/session.ts`) owns the current trip: boat velocity, fishing state, diver, ambient fish, panic, the open modal, and the fish in hand. It emits short-lived events (`toast`, `banner`, `sfx`, `shake`, `splash`). The scene and the UI consume them. Rules mutate `GameState`, which is what gets saved.
+
+Time does not advance while a modal is open or while the boat is idle at the pier. On the water it runs at about six game-minutes per real second, slower while a line is out. Night is 20:00–05:00.
+
+## Modules
+
+| Path | Responsibility |
+| --- | --- |
+| `src/data/species.ts` | The 15 species: zone, depth, time of day, shape, price, journal text. |
+| `src/data/upgrades.ts` | Rod, line, hold, engine, lantern, mask. Prices and level text. |
+| `src/data/zones.ts` | World width, waterline, zone gates, depth bands. |
+| `src/world/boat.ts` | Acceleration and the reef / trench gates. |
+| `src/world/ambient.ts` | Decorative fish that also supply the dive net. |
+| `src/world/decor.ts` | Static prop placements. |
+| `src/fishing/roll.ts` | Weighted species roll. |
+| `src/fishing/fishing.ts` | Cast, wait, bite window, hand-off to the reel. |
+| `src/fishing/reel.ts` | The tension minigame. Pure and frame-stepped. |
+| `src/inventory/hold.ts` | Grid shapes, rotation, placement. |
+| `src/economy/economy.ts` | Sale value and purchases. |
+| `src/time/clock.ts` | Clock, day phase, sky colors. |
+| `src/diving/diving.ts` | Oxygen and swim limits. |
+| `src/save/save.ts` | `localStorage` key `tiefenfang-save-v1`. |
+| `src/art/sprites.ts` | Procedural canvases. `fishIcon()` for the DOM. |
+| `src/audio/audio.ts` | Web Audio noise and tones. No audio files. |
+| `src/ui/ui.ts` | German HUD, touch controls, hold, shop, journal. |
+| `src/scenes/SeaScene.ts` | Camera, boat, line, day/night paint. |
+
+`window.__tiefenfang` exposes read-only getters for debugging. `debug.setMinutes` and `debug.addMoney` exist for automated playthroughs. They are not shown in the UI.
+
+## Adding a species
+
+1. Add an entry to `SPECIES` in `src/data/species.ts`. `id` must be unique. `shape` is a grid of 0/1, rows of equal length. Keep it inside the starting 6×4 hold if it should be catchable on day one.
+2. Draw it in `drawFish()` in `src/art/sprites.ts`. The texture key is `fish-${id}`.
+3. Do not change the save version unless stored fields change. Old saves simply lack the new journal entry until the fish is caught.
+
+Zone and depth already gate the roll. `when: 'night'` hides the fish during the day. `rarity: 'aberrant'` is boosted by the lantern and only makes sense with `when: 'night'`. Ambient fish ignore aberrations until `Session` spawns them after dark.
+
+## Adding a zone or an upgrade
+
+Zones are ranges in `src/data/zones.ts` plus a branch in `zoneAt`. Gates are explicit in `nextBoatX`: reef needs engine ≥ 1, trench needs engine ≥ 1 and line ≥ 2. Say so in the pier copy if the rule changes.
+
+An upgrade needs an `UpgradeId`, a definition in `upgrades.ts`, a default of `0` in `newGame()`, and a line in `save.ts` so old saves keep a number. Apply the effect where the rule lives (reel tuning, `bandAllowed`, panic rate, `canDive`), not in the UI. The shop renders `UPGRADES` automatically.
+
+## Save and UI conventions
+
+- Player-facing strings stay in German. Code identifiers stay in English.
+- Keep Phaser imports inside `src/scenes`, `src/game.ts` and `src/art` upload paths. `src/ui` may import Phaser only for the game instance type.
+- Touch targets stay at least 44px, primary actions at least 56px. Do not hide a required action behind hover.
+- Pause the clock while a modal is open.
+- Call `session.persist()` after catches, sales and purchases. The five-second autosave covers movement.
+
+## Builds
+
+`npm run build` emits a normal static site in `dist/` (`base: './'`). `npm run build:single` uses `vite-plugin-singlefile` and copies the result to `artifacts/tiefenfang.html`. Concept JPEGs are imported from TypeScript so the single file inlines them.
