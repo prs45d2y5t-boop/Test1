@@ -28,6 +28,18 @@ npm run build:single
 
 That writes `artifacts/tiefenfang.html`. Open it directly in a browser. The same folder holds gameplay screenshots and a short video from an automated playthrough.
 
+## GitHub Pages
+
+The iPad build is the same single file, published from `docs/` on `main`. GitHub Pages should use branch `main` and folder `/docs`. The game is then at `https://prs45d2y5t-boop.github.io/Test1/`. `docs/.nojekyll` keeps Jekyll from processing the page. Everything is inlined, so the `/Test1/` subpath does not need extra asset URLs.
+
+After a game change, refresh the hosted file:
+
+```bash
+npm run build:pages
+```
+
+That runs `build:single`, then copies `dist-single/index.html` to `docs/index.html`. Commit `docs/index.html` (and `docs/.nojekyll`, if it is new) and push `main`.
+
 ## Controls
 
 Keyboard and mouse:

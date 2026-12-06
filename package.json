@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:single": "tsc --noEmit && vite build --mode single && node scripts/copy-single.mjs",
+    "build:pages": "npm run build:single && node scripts/copy-pages.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test:logic": "tsx scripts/logic-test.ts"
   },
