@@ -26,7 +26,7 @@ A single self-contained file, useful for sharing, is produced with:
 npm run build:single
 ```
 
-That writes `artifacts/tiefenfang.html`. Open it directly in a browser.
+That writes `artifacts/tiefenfang.html`. Open it directly in a browser. The same folder holds gameplay screenshots and a short video from an automated playthrough.
 
 ## Controls
 
@@ -58,6 +58,14 @@ npm run test:logic
 ```
 
 That checks the hold, the reel math, prices, zone gates and the clock without a browser.
+
+`scripts/playthrough.mjs` drives a full trip in Chrome (catch, sell, buy a motor, reach the reef, survive a night). It needs Playwright, installed separately, and Google Chrome:
+
+```bash
+npm install --no-save playwright
+npx vite --host 127.0.0.1 --port 4173
+node scripts/playthrough.mjs
+```
 
 ## Credits
 

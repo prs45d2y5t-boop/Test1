@@ -30,8 +30,7 @@ export class SeaScene extends Phaser.Scene {
   private glow!: Phaser.GameObjects.Arc;
   private diverSprite!: Phaser.GameObjects.Image;
   private hookFish!: Phaser.GameObjects.Image;
-  private sun!: Phaser.GameObjects.Image;
-  private moon!: Phaser.GameObjects.Image;
+  private orbs!: Phaser.GameObjects.Graphics;
   private stars: Phaser.GameObjects.Image[] = [];
   private clouds: { sprite: Phaser.GameObjects.Image; speed: number }[] = [];
   private kelp: Phaser.GameObjects.Image[] = [];
@@ -61,17 +60,16 @@ export class SeaScene extends Phaser.Scene {
     this.signReef = this.add.text(REEF_GATE - 20, WATERLINE - 78, '', signStyle()).setOrigin(0.5).setDepth(20);
     this.signTrench = this.add.text(TRENCH_GATE - 20, WATERLINE - 78, '', signStyle()).setOrigin(0.5).setDepth(20);
     this.add.text(1180, WATERLINE - 78, 'Steg', signStyle()).setOrigin(0.5).setDepth(20);
-    this.boat = this.add.image(1180, WATERLINE, 'boat').setOrigin(0.48, 0.7).setScale(1.7).setDepth(50);
+    this.boat = this.add.image(1180, WATERLINE, 'boat').setOrigin(0.48, 0.7).setScale(2.15).setDepth(50);
     this.lamp = this.add.image(0, 0, 'lamp').setScale(1.6).setDepth(52);
     this.glow = this.add.circle(0, 0, 70, 0xffb347, 0.18).setDepth(49).setBlendMode(Phaser.BlendModes.ADD);
-    this.diverSprite = this.add.image(0, 0, 'diver').setScale(1.8).setDepth(45).setVisible(false);
+    this.diverSprite = this.add.image(0, 0, 'diver').setScale(2.6).setDepth(45).setVisible(false);
     this.hookFish = this.add.image(0, 0, 'fish-hering').setScale(1.15).setDepth(55).setVisible(false);
     this.line = this.add.graphics().setDepth(54);
     this.waves = this.add.graphics().setDepth(70);
     this.fx = this.add.graphics().setDepth(80);
     this.fog = this.add.graphics().setScrollFactor(0).setDepth(120);
-    this.sun = this.add.image(0, 0, 'bubble').setScrollFactor(0).setDepth(0).setScale(9).setTint(0xffd36a);
-    this.moon = this.add.image(0, 0, 'bubble').setScrollFactor(0).setDepth(0).setScale(6.5).setTint(0xf4f0dc);
+    this.orbs = this.add.graphics().setScrollFactor(0).setDepth(0);
     for (let i = 0; i < 32; i += 1) {
       this.stars.push(
         this.add
@@ -137,9 +135,20 @@ export class SeaScene extends Phaser.Scene {
     this.paintBands(this.sky, 0, WATERLINE, sky.top, sky.horizon);
     this.paintBands(this.sea, WATERLINE, VIEW_H - WATERLINE, sky.seaTop, sky.seaDeep);
     const sun = sunSpot(session.state.minutes);
-    this.sun.setPosition(sun.x, sun.y).setAlpha(sun.alpha);
     const moon = moonSpot(session.state.minutes);
-    this.moon.setPosition(moon.x, moon.y).setAlpha(moon.alpha);
+    this.orbs.clear();
+    if (sun.alpha > 0) {
+      this.orbs.fillStyle(0xfff1c2, sun.alpha * 0.35);
+      this.orbs.fillCircle(sun.x, sun.y, 48);
+      this.orbs.fillStyle(0xffd36a, sun.alpha);
+      this.orbs.fillCircle(sun.x, sun.y, 22);
+    }
+    if (moon.alpha > 0) {
+      this.orbs.fillStyle(0xd7e4f5, moon.alpha * 0.25);
+      this.orbs.fillCircle(moon.x, moon.y, 36);
+      this.orbs.fillStyle(0xf7f4ea, moon.alpha);
+      this.orbs.fillCircle(moon.x, moon.y, 16);
+    }
     for (const star of this.stars) star.setAlpha(sky.night * 0.9);
     for (const cloud of this.clouds) {
       cloud.sprite.x -= cloud.speed * dt;
@@ -190,7 +199,7 @@ export class SeaScene extends Phaser.Scene {
       }
       if (sprite.texture.key !== `fish-${entry.speciesId}`) sprite.setTexture(`fish-${entry.speciesId}`);
       const aberrant = entry.aberrant;
-      const scale = aberrant ? 1.35 : 1.05;
+      const scale = aberrant ? 1.7 : 1.45;
       sprite.setPosition(entry.x, entry.y).setScale(scale).setFlipX(entry.vx > 0).setAlpha(aberrant ? 0.75 + night * 0.25 : 1);
     }
     for (const [id, sprite] of this.fishSprites) {
@@ -276,11 +285,11 @@ export class SeaScene extends Phaser.Scene {
 
   private paintBands(graphics: Phaser.GameObjects.Graphics, y: number, height: number, from: number, to: number): void {
     graphics.clear();
-    const bands = 8;
-    for (let i = 0; i < bands; i += 1) {
-      const t = i / (bands - 1);
+    const rows = Math.max(2, Math.ceil(height));
+    for (let i = 0; i < rows; i += 2) {
+      const t = i / (rows - 1);
       graphics.fillStyle(lerpColor(from, to, t), 1);
-      graphics.fillRect(0, y + (height * i) / bands, VIEW_W, height / bands + 1);
+      graphics.fillRect(0, y + i, VIEW_W, 2);
     }
   }
 

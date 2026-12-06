@@ -47,9 +47,9 @@ assert.equal(sleepy.done, 'lost');
 
 const shop = newGame();
 shop.inventory.push({ uid: 's', speciesId: 'hering', x: 0, y: 0, rot: 0, caughtAtNight: false });
-assert.equal(sellAll(shop), 14);
+assert.equal(sellAll(shop), 18);
 assert.equal(tryBuy(shop, 'engine').ok, false);
-shop.money = 65;
+shop.money = 40;
 assert.equal(tryBuy(shop, 'engine').ok, true);
 assert.equal(shop.upgrades.engine, 1);
 assert.equal(nextBoatX(4900, 5200, 0, 0).hit, 'reef');

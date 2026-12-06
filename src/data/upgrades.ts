@@ -15,7 +15,7 @@ export const UPGRADES: UpgradeDef[] = [
     name: 'Motor',
     blurb: 'Mehr Fahrt. Stufe 1 öffnet das Riff.',
     max: 2,
-    prices: [65, 190],
+    prices: [40, 190],
     levels: ['Zieht stärker und öffnet den Weg zum Riff.', 'Deutlich schneller über die offene See.'],
   },
   {

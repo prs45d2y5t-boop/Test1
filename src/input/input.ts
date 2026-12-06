@@ -73,12 +73,15 @@ export function attachKeyboard(onCommand: Command): void {
 }
 
 export function holdButton(el: HTMLElement, onDown: () => void, onUp: () => void): void {
-  const down = (event: PointerEvent) => {
+  el.addEventListener('pointerdown', (event) => {
     event.preventDefault();
-    el.setPointerCapture(event.pointerId);
     onDown();
-  };
-  el.addEventListener('pointerdown', down);
+    try {
+      el.setPointerCapture(event.pointerId);
+    } catch {
+      /* synthetic events and a few mobile browsers */
+    }
+  });
   el.addEventListener('pointerup', onUp);
   el.addEventListener('pointercancel', onUp);
 }

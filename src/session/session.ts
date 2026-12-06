@@ -237,7 +237,7 @@ export class Session {
     this.events.push({ type: 'shake', ms: 160 });
     this.events.push({ type: 'splash', x: this.diver?.x ?? this.state.boatX + 20, y: this.diver?.y ?? depthToY(this.fishing.castDepth || 0.2) });
     this.removeNearest(species.id, this.diver?.x ?? this.state.boatX);
-    this.castCooldown = 0.45;
+    this.castCooldown = 0.2;
     this.bump();
     this.persist();
   }
@@ -618,10 +618,10 @@ const HINTS = [
 ];
 
 function biteBase(rarity: Species['rarity']): number {
-  if (rarity === 'common') return 0.8;
-  if (rarity === 'uncommon') return 0.66;
-  if (rarity === 'rare') return 0.52;
-  return 0.44;
+  if (rarity === 'common') return 1.05;
+  if (rarity === 'uncommon') return 0.9;
+  if (rarity === 'rare') return 0.74;
+  return 0.62;
 }
 
 export let activeSession: Session | null = null;

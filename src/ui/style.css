@@ -366,6 +366,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .panel h2 { font-family: Georgia, serif; margin: 0 0 8px; font-size: 28px; }
 .panel h3 { margin: 16px 0 8px; }
 .row { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.row button { white-space: nowrap; flex: none; }
 .muted { color: var(--muted); }
 .journal-banner {
   width: 100%;

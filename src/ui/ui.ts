@@ -60,6 +60,8 @@ export function syncUi(session: Session): void {
   const hintEl = document.getElementById('hint');
   hintEl?.classList.toggle('on', Boolean(hint) && !session.modal);
   setText('hint-text', hint ?? '');
+  const objective = document.getElementById('hud-objective');
+  if (objective) objective.style.display = hint && !session.modal ? 'none' : 'block';
   updateAction(session);
   updateDepths(session);
   updateReel(session);
@@ -611,6 +613,7 @@ function publish(session: Session): void {
     get hand() { return session.hand?.speciesId ?? null; },
     get diving() { return Boolean(session.diver); },
     get oxygen() { return session.diver?.oxygen ?? 0; },
+    setHolding(held: boolean) { keys.holding = held; },
     debug: session.debug,
   };
 }
@@ -635,6 +638,7 @@ declare global {
       hand: string | null;
       diving: boolean;
       oxygen: number;
+      setHolding: (held: boolean) => void;
       debug: Session['debug'];
     };
   }

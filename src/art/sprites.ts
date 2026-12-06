@@ -127,18 +127,16 @@ function drawHouse(wall: string, roof: string, width: number, height: number): H
 }
 
 function drawKelp(variant: number): HTMLCanvasElement {
-  const canvas = createCanvas(24, 72);
+  const canvas = createCanvas(32, 84);
   const ctx = canvas.getContext('2d')!;
-  const colors = ['#2f8a45', '#3e9a4e', '#1f6d38'];
-  ctx.strokeStyle = colors[variant % colors.length];
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(12, 70);
-  for (let y = 70; y > 4; y -= 8) {
-    const x = 12 + Math.sin(y * 0.2 + variant) * 6;
-    ctx.lineTo(x, y);
+  const colors = ['#2f8a45', '#49a85a', '#1f6d38'];
+  const color = colors[variant % colors.length];
+  for (let i = 0; i < 8; i += 1) {
+    const y = 78 - i * 9;
+    const x = 16 + Math.sin(i * 0.9 + variant) * 7;
+    fillEllipse(ctx, x, y, 5, 8, color);
+    fillEllipse(ctx, x + (i % 2 === 0 ? 4 : -4), y + 2, 3, 5, '#8dcc6a');
   }
-  ctx.stroke();
   return canvas;
 }
 
